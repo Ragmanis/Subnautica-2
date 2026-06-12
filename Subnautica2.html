@@ -1,0 +1,1818 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Subnautica 2: Abyss</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#02111e;font-family:'Segoe UI',system-ui,sans-serif;color:#dff3ff;user-select:none}
+#game canvas{display:block}
+
+/* ---------- screens ---------- */
+.screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:rgba(2,14,26,0.82);backdrop-filter:blur(6px);z-index:50;transition:opacity .3s;opacity:1}
+.screen.hidden{opacity:0;visibility:hidden;pointer-events:none}
+.screen.hidden *{pointer-events:none !important}
+.panel{background:linear-gradient(160deg,rgba(8,38,60,.95),rgba(4,18,32,.97));border:1px solid rgba(110,220,255,.25);border-radius:18px;padding:34px 44px;box-shadow:0 0 60px rgba(0,180,255,.18),inset 0 0 40px rgba(0,100,160,.08);text-align:center;max-width:680px;max-height:88vh;overflow-y:auto}
+h1{font-size:46px;letter-spacing:4px;background:linear-gradient(180deg,#aef,#2da8d8 60%,#0c5a86);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:0 0 40px rgba(60,200,255,.35);margin-bottom:4px}
+.sub{color:#7fd4f5;letter-spacing:6px;font-size:13px;text-transform:uppercase;margin-bottom:26px;opacity:.8}
+.mbtn{display:block;width:300px;margin:10px auto;padding:13px 0;font-size:17px;letter-spacing:1px;color:#dff6ff;background:linear-gradient(90deg,rgba(20,90,130,.5),rgba(30,130,180,.5));border:1px solid rgba(120,220,255,.4);border-radius:10px;cursor:pointer;transition:.18s}
+.mbtn:hover{background:linear-gradient(90deg,rgba(30,130,180,.8),rgba(50,170,220,.8));transform:translateY(-2px);box-shadow:0 6px 24px rgba(0,190,255,.3)}
+.controls{margin-top:22px;font-size:13px;color:#9fc8dd;line-height:1.9;text-align:left;display:inline-block}
+.controls b{color:#cfeeff;display:inline-block;min-width:86px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:5px;padding:1px 8px;margin-right:8px;text-align:center;font-size:12px}
+.settings{margin-top:18px;border-top:1px solid rgba(110,220,255,.15);padding-top:14px;font-size:14px;color:#9fd2ea;text-align:left}
+.settings label{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:8px 0}
+.settings input[type=range]{width:170px}
+.qualRow{display:flex;gap:10px;justify-content:space-between;align-items:center}
+#qualNote{display:none;font-size:12px;color:#ffd27f;margin-top:4px}
+
+/* death / win */
+#deathScreen .panel{border-color:rgba(255,90,90,.4);box-shadow:0 0 80px rgba(255,40,40,.25)}
+#deathScreen h2{color:#ff7a7a;font-size:38px;margin-bottom:8px;letter-spacing:3px}
+#winScreen .panel{border-color:rgba(120,255,190,.45);box-shadow:0 0 90px rgba(40,255,170,.25)}
+#winScreen h2{color:#7dffc8;font-size:38px;margin-bottom:10px;letter-spacing:3px}
+#winStats,#deathCause{margin:14px 0 6px;font-size:15px;line-height:1.9;color:#bfe8ff}
+
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
+.bar{position:fixed;left:26px;width:240px;height:22px;border-radius:12px;background:rgba(0,10,20,.55);border:1px solid rgba(130,220,255,.35);overflow:hidden}
+#o2Bar{bottom:62px}
+#hpBar{bottom:30px}
+.bar .fill{height:100%;border-radius:11px;transition:width .25s}
+#o2Fill{background:linear-gradient(90deg,#1ea8d8,#7fe7ff)}
+#hpFill{background:linear-gradient(90deg,#d83a4f,#ff8f6e)}
+.bar span{position:absolute;left:10px;top:2px;font-size:13px;font-weight:600;text-shadow:0 1px 3px #000;letter-spacing:1px}
+.bar.low{animation:pulse 0.7s infinite}
+@keyframes pulse{50%{box-shadow:0 0 18px rgba(255,60,60,.8);border-color:#ff5050}}
+#depthBox{position:fixed;right:26px;bottom:30px;text-align:right;background:rgba(0,10,20,.5);border:1px solid rgba(130,220,255,.3);border-radius:10px;padding:8px 16px}
+#depthVal{font-size:26px;font-weight:700;color:#aee8ff;text-shadow:0 0 12px rgba(80,200,255,.6)}
+#depthLbl{font-size:11px;color:#7fb6cf;letter-spacing:2px}
+#fps{position:fixed;right:26px;top:18px;font-size:12px;color:#6fa8c0;background:rgba(0,10,20,.4);padding:3px 9px;border-radius:6px}
+#compass{position:fixed;top:14px;left:50%;transform:translateX(-50%);width:46%;max-width:560px;height:40px;background:linear-gradient(90deg,transparent,rgba(0,16,30,.6) 15%,rgba(0,16,30,.6) 85%,transparent);border-radius:8px;overflow:hidden}
+#compassStrip{position:relative;width:100%;height:100%}
+.cmark{position:absolute;top:2px;transform:translateX(-50%);text-align:center;font-size:15px}
+.cmark i{font-style:normal;display:block}
+.cmark em{font-style:normal;font-size:9px;color:#9fd8f0}
+#objective{position:fixed;left:26px;top:18px;background:rgba(0,12,24,.55);border:1px solid rgba(130,220,255,.25);border-left:3px solid #35d8c0;border-radius:8px;padding:10px 16px;font-size:14px;line-height:1.5;max-width:300px}
+#objective span{font-size:11px;color:#8fc4da}
+#invList{position:fixed;left:26px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:5px}
+.invItem{background:rgba(0,12,24,.5);border:1px solid rgba(130,220,255,.18);border-radius:7px;padding:4px 11px;font-size:12.5px;color:#bfe2f5}
+.invItem.frag{border-color:rgba(80,255,220,.45);color:#9fffe8}
+.invItem b{color:#fff}
+#prompt{position:fixed;left:50%;bottom:17%;transform:translateX(-50%);background:rgba(0,20,36,.75);border:1px solid rgba(140,230,255,.5);border-radius:9px;padding:9px 22px;font-size:16px;letter-spacing:.5px;color:#d4f2ff;text-shadow:0 0 8px rgba(0,200,255,.5);transition:opacity .15s}
+#hint{position:fixed;left:50%;top:24%;transform:translateX(-50%);font-size:19px;font-weight:700;color:#ffd27f;text-shadow:0 0 14px rgba(255,160,40,.7);opacity:0;transition:opacity .3s;letter-spacing:1px}
+.hidden2{opacity:0 !important;pointer-events:none !important}
+#crosshair{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:6px;height:6px;border:1.5px solid rgba(220,250,255,.65);border-radius:50%}
+#biomeBanner{position:fixed;left:50%;top:13%;transform:translateX(-50%);font-size:30px;letter-spacing:8px;color:#cfeeff;text-shadow:0 0 24px rgba(80,210,255,.7);opacity:0;text-transform:uppercase}
+#biomeBanner.pop{animation:banner 3.4s ease forwards}
+@keyframes banner{0%{opacity:0;transform:translateX(-50%) scale(.92)}12%{opacity:1;transform:translateX(-50%) scale(1)}80%{opacity:1}100%{opacity:0}}
+#bossWarn{position:fixed;left:50%;top:8%;transform:translateX(-50%);font-size:25px;font-weight:800;color:#ff4848;letter-spacing:5px;text-shadow:0 0 20px rgba(255,0,0,.8);animation:bw .6s infinite;transition:opacity .3s}
+@keyframes bw{50%{opacity:.35}}
+#dmgFlash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,rgba(255,30,30,.45));opacity:0;z-index:20}
+#dmgFlash.on{animation:dmg .5s ease}
+@keyframes dmg{0%{opacity:1}100%{opacity:0}}
+#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,8,18,.55));z-index:5}
+
+/* toasts */
+#toasts{position:fixed;right:24px;top:60px;display:flex;flex-direction:column;gap:8px;z-index:30;pointer-events:none}
+.toast{background:rgba(4,26,44,.92);border:1px solid rgba(110,220,255,.4);border-left:3px solid #4dd8ff;border-radius:9px;padding:9px 16px;min-width:230px;transform:translateX(120%);transition:transform .35s cubic-bezier(.2,.9,.3,1.2)}
+.toast.show{transform:translateX(0)}
+.toast b{display:block;font-size:14px;color:#e8f8ff}
+.toast span{font-size:12px;color:#8fc8e0}
+
+/* craft */
+#craftScreen .panel{width:640px}
+#craftList{display:flex;flex-direction:column;gap:9px;margin:16px 0;text-align:left}
+.recipe{display:flex;align-items:center;gap:14px;background:rgba(10,40,62,.55);border:1px solid rgba(120,220,255,.2);border-radius:11px;padding:10px 14px}
+.recipe.owned{opacity:.55;border-color:rgba(120,255,190,.4)}
+.recipe.avail{border-color:rgba(120,230,255,.55);box-shadow:0 0 14px rgba(0,170,255,.15)}
+.ric{font-size:26px}
+.rmain{flex:1}
+.rmain b{font-size:15px;color:#e4f6ff}
+.rmain span{display:block;font-size:12px;color:#8fc4da;margin:1px 0 3px}
+.cost i{font-style:normal;font-size:11.5px;margin-right:9px;padding:1px 7px;border-radius:5px}
+.cost i.ok{background:rgba(40,160,90,.3);color:#9fe8b0}
+.cost i.no{background:rgba(160,50,50,.3);color:#ff9f9f}
+.craftBtn{padding:8px 18px;background:linear-gradient(90deg,#1583b4,#2db8e8);border:none;border-radius:8px;color:#fff;font-size:14px;cursor:pointer}
+.craftBtn:disabled{background:#28404f;color:#6f8fa0;cursor:not-allowed}
+#craftNote{font-size:13px;color:#ffd27f;margin-bottom:4px}
+
+/* achievements */
+#achList{display:flex;flex-direction:column;gap:8px;margin:16px 0;text-align:left;max-height:50vh;overflow-y:auto}
+.ach{display:flex;gap:13px;align-items:center;background:rgba(10,40,62,.5);border:1px solid rgba(120,220,255,.15);border-radius:10px;padding:9px 15px;opacity:.55}
+.ach.got{opacity:1;border-color:rgba(255,210,90,.5)}
+.ach i{font-size:22px;font-style:normal}
+.ach b{display:block;font-size:14px}
+.ach span{font-size:12px;color:#8fc4da}
+h2.title{font-size:30px;color:#bfeaff;letter-spacing:3px;margin-bottom:6px}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="vignette"></div>
+<div id="dmgFlash"></div>
+
+<div id="hud">
+  <div id="objective"></div>
+  <div id="compass"><div id="compassStrip"></div></div>
+  <div id="fps">60 FPS</div>
+  <div id="invList"></div>
+  <div id="o2Bar" class="bar"><div id="o2Fill" class="fill"></div><span id="o2Text">O₂</span></div>
+  <div id="hpBar" class="bar"><div id="hpFill" class="fill"></div><span id="hpText">HP</span></div>
+  <div id="depthBox"><div id="depthVal">0 м</div><div id="depthLbl">ГЛУБИНА</div></div>
+  <div id="crosshair"></div>
+  <div id="prompt" class="hidden2"></div>
+  <div id="hint"></div>
+  <div id="biomeBanner"></div>
+  <div id="bossWarn" class="hidden2">⚠ ЛЕВИАФАН ⚠</div>
+</div>
+<div id="toasts"></div>
+
+<div id="menuScreen" class="screen">
+  <div class="panel">
+    <h1>SUBNAUTICA 2</h1>
+    <div class="sub">ABYSS · Открытый океан</div>
+    <button id="btnNew" class="mbtn">🌊 Новая игра</button>
+    <button id="btnContinue" class="mbtn">▶️ Продолжить</button>
+    <button id="btnAch" class="mbtn">🏆 Достижения</button>
+    <div class="controls">
+      <b>WASD</b>плавание · <b>Мышь</b>обзор · <b>Space / C</b>вверх / вниз<br>
+      <b>E</b>взаимодействие · <b>Tab</b>крафт · <b>F</b>фонарь · <b>H</b>аптечка · <b>P</b>пауза
+    </div>
+    <div class="settings">
+      <div class="qualRow">Качество:
+        <label style="margin:0"><input type="radio" name="qual" value="0">Низкое</label>
+        <label style="margin:0"><input type="radio" name="qual" value="1">Среднее</label>
+        <label style="margin:0"><input type="radio" name="qual" value="2" checked>Высокое</label>
+      </div>
+      <div id="qualNote">Качество применится после перезапуска страницы</div>
+      <label>Звук <input type="checkbox" id="setSound" checked></label>
+      <label>Чувствительность мыши <input type="range" id="setSens" min="0.3" max="2.5" step="0.1" value="1"></label>
+      <label>Поле зрения (<span id="fovVal">75</span>°) <input type="range" id="setFov" min="60" max="100" step="1" value="75"></label>
+    </div>
+  </div>
+</div>
+
+<div id="pauseScreen" class="screen hidden">
+  <div class="panel">
+    <h2 class="title">ПАУЗА</h2>
+    <button id="btnResume" class="mbtn">▶️ Продолжить</button>
+    <button id="btnQuit" class="mbtn">🏠 В главное меню</button>
+  </div>
+</div>
+
+<div id="craftScreen" class="screen hidden">
+  <div class="panel">
+    <h2 class="title">🔧 ФАБРИКАТОР</h2>
+    <div id="craftNote"></div>
+    <div id="craftList"></div>
+    <button id="btnCraftClose" class="mbtn">Закрыть [Tab]</button>
+  </div>
+</div>
+
+<div id="achScreen" class="screen hidden">
+  <div class="panel">
+    <h2 class="title">🏆 ДОСТИЖЕНИЯ</h2>
+    <div id="achList"></div>
+    <button id="btnAchBack" class="mbtn">Назад</button>
+  </div>
+</div>
+
+<div id="deathScreen" class="screen hidden">
+  <div class="panel">
+    <h2>ТЫ ПОГИБ</h2>
+    <div id="deathCause"></div>
+    <button id="btnRespawn" class="mbtn">🔄 Возродиться в капсуле</button>
+    <button id="btnDeadMenu" class="mbtn">🏠 В главное меню</button>
+  </div>
+</div>
+
+<div id="winScreen" class="screen hidden">
+  <div class="panel">
+    <h2>🛰️ СПАСЁН!</h2>
+    <div>Маяк активирован — корабль «Аврора-3» забрал тебя с планеты 4546C.</div>
+    <div id="winStats"></div>
+    <button id="btnWinMenu" class="mbtn">🌊 Играть снова</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ============ CORE: rng, noise, input, audio, helpers ============ */
+'use strict';
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const smoothstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
+const TAU=Math.PI*2;
+
+/* Seeded RNG (mulberry32) */
+function mulberry32(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+/* 2D value-noise + FBM (deterministic) */
+const NOISE=(()=>{
+  const P=new Uint8Array(512);const r=mulberry32(1337);
+  const p=[...Array(256).keys()];
+  for(let i=255;i>0;i--){const j=(r()*(i+1))|0;[p[i],p[j]]=[p[j],p[i]];}
+  for(let i=0;i<512;i++)P[i]=p[i&255];
+  const fade=t=>t*t*t*(t*(t*6-15)+10);
+  const grad=(h,x,y)=>{switch(h&3){case 0:return x+y;case 1:return -x+y;case 2:return x-y;default:return -x-y;}};
+  function n2(x,y){
+    const X=Math.floor(x)&255,Y=Math.floor(y)&255;
+    x-=Math.floor(x);y-=Math.floor(y);
+    const u=fade(x),v=fade(y);
+    const aa=P[P[X]+Y],ab=P[P[X]+Y+1],ba=P[P[X+1]+Y],bb=P[P[X+1]+Y+1];
+    return lerp(lerp(grad(aa,x,y),grad(ba,x-1,y),u),lerp(grad(ab,x,y-1),grad(bb,x-1,y-1),u),v);
+  }
+  function fbm(x,y,oct=4,lac=2,gain=0.5){
+    let a=0,amp=0.5,f=1;
+    for(let i=0;i<oct;i++){a+=amp*n2(x*f,y*f);amp*=gain;f*=lac;}
+    return a;
+  }
+  return {n2,fbm};
+})();
+
+/* ---------- Global game state ---------- */
+const G={
+  state:'menu',          // menu | play | pause | craft | dead | win
+  time:0,                // total play seconds
+  dayT:0.3,              // 0..1 day cycle (0.25 = morning)
+  dayLen:240,            // seconds per full cycle
+  paused:false,
+  msgQ:[],
+  stats:{collected:0,crafted:0,maxDepth:0,bites:0,distance:0},
+  quality:2,             // 0 low 1 med 2 high
+  sound:true,
+  sens:1.0,
+  fov:75,
+  deathIdleT:0,
+};
+
+const INV={titanium:0,copper:0,quartz:0,gold:0,kelp:0,fragments:0,aidkit:0,powercell:0};
+const TECH={fins:false,tank:false,seaglide:false,light:false,suit:false,scanner:false,beacon:false};
+
+const RECIPES=[
+  {id:'fins',     name:'Ласты',          icon:'🦶', cost:{kelp:2,titanium:1},        desc:'+40% скорость плавания'},
+  {id:'tank',     name:'Кислородный бак', icon:'🫧', cost:{titanium:2,quartz:1},      desc:'Запас O₂: 45→90 сек'},
+  {id:'light',    name:'Фонарь',          icon:'🔦', cost:{quartz:2,copper:1},        desc:'Свет в темноте [F]'},
+  {id:'seaglide', name:'Морской глайдер', icon:'🚀', cost:{titanium:3,copper:2,quartz:1}, desc:'Турбо-ускорение [Shift]'},
+  {id:'suit',     name:'Глубинный костюм',icon:'🤿', cost:{titanium:3,kelp:2,gold:1}, desc:'Защита от давления глубин'},
+  {id:'aidkit',   name:'Аптечка',         icon:'💊', cost:{kelp:2},                   desc:'+50 HP [H]', repeat:true},
+  {id:'powercell',name:'Энергоячейка',    icon:'🔋', cost:{gold:2,copper:2,quartz:2}, desc:'Питание спасательного маяка'},
+];
+
+const ACH_DEFS=[
+  {id:'dive',    name:'Первое погружение',  desc:'Опуститься на 25 м'},
+  {id:'deep100', name:'Бездна зовёт',       desc:'Достичь глубины 100 м'},
+  {id:'craft1',  name:'Инженер',            desc:'Создать первый предмет'},
+  {id:'frag1',   name:'Археолог',           desc:'Найти фрагмент маяка'},
+  {id:'allfrag', name:'Коллекционер',       desc:'Собрать все 4 фрагмента'},
+  {id:'survivor',name:'Выживший',           desc:'Пережить атаку левиафана'},
+  {id:'night',   name:'Полуночник',         desc:'Поплавать ночью'},
+  {id:'rescued', name:'Спасён!',            desc:'Активировать маяк и победить'},
+];
+let ACH={};
+try{ACH=JSON.parse(localStorage.getItem('sn2_ach')||'{}');}catch(e){ACH={};}
+function unlock(id){
+  if(ACH[id])return;
+  ACH[id]=true;
+  try{localStorage.setItem('sn2_ach',JSON.stringify(ACH));}catch(e){}
+  const d=ACH_DEFS.find(a=>a.id===id);
+  if(d)toast('🏆 Достижение: '+d.name,d.desc);
+  SFX.chime();
+}
+
+/* ---------- Input ---------- */
+const KEY={};
+const INPUT={fwd:0,strafe:0,up:0,boost:false,mouseDX:0,mouseDY:0};
+window.addEventListener('keydown',e=>{
+  if(e.code==='Tab'||e.code==='Space')e.preventDefault();
+  KEY[e.code]=true;
+  onKeyDown(e.code);
+});
+window.addEventListener('keyup',e=>{KEY[e.code]=false;});
+window.addEventListener('blur',()=>{for(const k in KEY)KEY[k]=false;});
+
+/* ---------- Audio (WebAudio synth) ---------- */
+const SFX=(()=>{
+  let ctx=null,master=null;
+  function ac(){
+    if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=0.5;master.connect(ctx.destination);}
+    if(ctx.state==='suspended')ctx.resume();
+    return ctx;
+  }
+  function env(g,t,a=0.01,d=0.3,v=0.5){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(0.001,t+a+d);}
+  function tone(freq,dur,type='sine',vol=0.4,slide=0){
+    if(!G.sound)return;try{
+    const c=ac(),t=c.currentTime,o=c.createOscillator(),g=c.createGain();
+    o.type=type;o.frequency.setValueAtTime(freq,t);
+    if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,freq+slide),t+dur);
+    env(g,t,0.01,dur,vol);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.1);}catch(e){}
+  }
+  function noise(dur,vol=0.3,fc=800){
+    if(!G.sound)return;try{
+    const c=ac(),t=c.currentTime,len=c.sampleRate*dur,buf=c.createBuffer(1,len,c.sampleRate);
+    const d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+    const s=c.createBufferSource();s.buffer=buf;
+    const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=fc;
+    const g=c.createGain();g.gain.value=vol;
+    s.connect(f);f.connect(g);g.connect(master);s.start(t);}catch(e){}
+  }
+  return {
+    pickup:()=>{tone(620,0.12,'sine',0.35,300);setTimeout(()=>tone(880,0.15,'sine',0.3,200),70);},
+    craft:()=>{tone(440,0.1,'triangle',0.3);setTimeout(()=>tone(660,0.1,'triangle',0.3),90);setTimeout(()=>tone(880,0.22,'triangle',0.35),180);},
+    chime:()=>{tone(784,0.15,'sine',0.3);setTimeout(()=>tone(1175,0.3,'sine',0.3),120);},
+    bite:()=>{noise(0.3,0.6,400);tone(90,0.35,'sawtooth',0.5,-40);},
+    roar:()=>{tone(60,1.2,'sawtooth',0.45,30);noise(1.0,0.25,250);},
+    hurt:()=>{tone(200,0.2,'square',0.3,-80);},
+    bubble:()=>{tone(rand(700,1100),0.08,'sine',0.12,250);},
+    breath:()=>{noise(0.5,0.18,1200);},
+    alarm:()=>{tone(880,0.12,'square',0.22);setTimeout(()=>tone(880,0.12,'square',0.22),200);},
+    splash:()=>{noise(0.5,0.4,900);},
+    win:()=>{[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,0.4,'triangle',0.35),i*170));},
+    die:()=>{[330,262,196,131].forEach((f,i)=>setTimeout(()=>tone(f,0.5,'sine',0.3),i*220));},
+    sonar:()=>{tone(1200,0.5,'sine',0.15,-600);},
+    ac
+  };
+})();
+
+/* ---------- Save / Load ---------- */
+function saveGame(){
+  if(G.state==='menu')return;
+  try{
+    localStorage.setItem('sn2_save',JSON.stringify({
+      inv:INV,tech:TECH,stats:G.stats,time:G.time,dayT:G.dayT,
+      pos:[player.pos.x,player.pos.y,player.pos.z],
+      hp:player.hp,o2:player.o2,fragTaken:WORLD.artifacts.map(a=>a.taken),
+      beaconOn:WORLD.beaconActivated,
+    }));
+  }catch(e){}
+}
+function loadGame(){
+  try{
+    const s=JSON.parse(localStorage.getItem('sn2_save'));
+    if(!s)return false;
+    Object.assign(INV,s.inv);Object.assign(TECH,s.tech);Object.assign(G.stats,s.stats);
+    G.time=s.time;G.dayT=s.dayT;
+    player.pos.set(s.pos[0],s.pos[1],s.pos[2]);
+    player.hp=s.hp;player.o2=s.o2;
+    player.o2max=TECH.tank?90:45;
+    s.fragTaken.forEach((t,i)=>{if(WORLD.artifacts[i])WORLD.artifacts[i].taken=t;});
+    WORLD.beaconActivated=!!s.beaconOn;
+    return true;
+  }catch(e){return false;}
+}
+function hasSave(){try{return !!localStorage.getItem('sn2_save');}catch(e){return false;}}
+function clearSave(){try{localStorage.removeItem('sn2_save');}catch(e){}}
+
+/* ============ WORLD: scene, terrain chunks, water, sky, flora, resources ============ */
+let renderer,scene,camera,sunLight,hemiLight,moonLight;
+const WORLD={
+  chunks:new Map(),       // "cx,cz" -> {group, nodes:[]}
+  nodeMeshes:[],          // collectible resource meshes in loaded chunks
+  artifacts:[],           // 4 beacon fragments
+  beaconActivated:false,
+  matCache:{},
+  causticsMats:[],
+  time0:performance.now(),
+};
+const CHUNK=64,SEG=20,VIEW=3;
+
+/* ---------- biome & height ---------- */
+const BIOMES=[
+  {name:'Тихие отмели', r:150, fog:0x1a6f9e, sand:[0.6,0.56,0.4], deep:[0.22,0.48,0.52]},
+  {name:'Лес водорослей',r:300, fog:0x14543f, sand:[0.45,0.55,0.35], deep:[0.12,0.35,0.25]},
+  {name:'Кровавый риф', r:450, fog:0x3a1c33, sand:[0.5,0.3,0.3],   deep:[0.3,0.12,0.2]},
+  {name:'Бездна',       r:1e9, fog:0x040a18, sand:[0.16,0.18,0.26],deep:[0.05,0.06,0.12]},
+];
+function biomeIndexAt(x,z){
+  const d=Math.hypot(x,z)+NOISE.fbm(x*0.01+7,z*0.01-3,2)*40;
+  if(d<BIOMES[0].r)return 0;
+  if(d<BIOMES[1].r)return 1;
+  if(d<BIOMES[2].r)return 2;
+  return 3;
+}
+function terrainH(x,z){
+  const d=Math.hypot(x,z);
+  let base=-7-92*smoothstep(40,560,d);                       // -7 shallow → -99 far
+  base-=46*smoothstep(470,640,d);                            // abyss drop → ~-145
+  const rough=lerp(2.5,14,smoothstep(60,500,d));
+  let h=base+NOISE.fbm(x*0.013,z*0.013,4)*rough;
+  h+=NOISE.fbm(x*0.045+31,z*0.045-17,3)*rough*0.35;
+  const ridge=1-Math.abs(NOISE.n2(x*0.006+50,z*0.006+50));
+  h+=ridge*ridge*10*smoothstep(150,400,d);
+  if(d<26)h=Math.min(h,-7.5-d*0.05);                          // flat pad under pod
+  return h;
+}
+
+/* ---------- caustics shader injection ---------- */
+const UNI={time:{value:0},sunFac:{value:1}};
+function addCaustics(mat){
+  mat.onBeforeCompile=sh=>{
+    sh.uniforms.uTime=UNI.time;sh.uniforms.uSun=UNI.sunFac;
+    sh.vertexShader=sh.vertexShader
+      .replace('#include <common>','#include <common>\nvarying vec3 vWp;')
+      .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader=sh.fragmentShader
+      .replace('#include <common>','#include <common>\nvarying vec3 vWp;uniform float uTime;uniform float uSun;')
+      .replace('#include <dithering_fragment>',
+`float cs=sin(vWp.x*2.1+uTime*1.7)*sin(vWp.z*1.9-uTime*1.3)+sin((vWp.x+vWp.z)*1.3+uTime*2.4);
+cs=pow(max(0.0,cs*0.5),4.0);
+float cf=uSun*smoothstep(-70.0,-4.0,vWp.y)*step(vWp.y,0.0);
+gl_FragColor.rgb+=vec3(0.16,0.24,0.26)*cs*cf;
+#include <dithering_fragment>`);
+  };
+  WORLD.causticsMats.push(mat);
+  return mat;
+}
+
+/* ---------- chunk building ---------- */
+function buildChunk(cx,cz){
+  const group=new THREE.Group();
+  const nodes=[];
+  const ox=cx*CHUNK,oz=cz*CHUNK;
+  const geo=new THREE.PlaneGeometry(CHUNK,CHUNK,SEG,SEG);
+  geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position;
+  const colors=new Float32Array(pos.count*3);
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i)+ox,z=pos.getZ(i)+oz;
+    const h=terrainH(x,z);
+    pos.setY(i,h);
+    const bi=biomeIndexAt(x,z),B=BIOMES[bi];
+    const t=smoothstep(-12,-60,h)*0.85+NOISE.n2(x*0.07,z*0.07)*0.12;
+    const c=[lerp(B.sand[0],B.deep[0],t),lerp(B.sand[1],B.deep[1],t),lerp(B.sand[2],B.deep[2],t)];
+    colors[i*3]=c[0];colors[i*3+1]=c[1];colors[i*3+2]=c[2];
+  }
+  geo.computeVertexNormals();
+  geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  if(!WORLD.matCache.terr){
+    WORLD.matCache.terr=addCaustics(new THREE.MeshLambertMaterial({vertexColors:true}));
+  }
+  const mesh=new THREE.Mesh(geo,WORLD.matCache.terr);
+  mesh.position.set(ox,0,oz);
+  mesh.receiveShadow=G.quality>0;
+  group.add(mesh);
+
+  /* flora + resources, deterministic per chunk */
+  const rng=mulberry32(cx*73856093^cz*19349663^G.seedW);
+  const bi=biomeIndexAt(ox+CHUNK/2,oz+CHUNK/2);
+  scatterFlora(group,rng,ox,oz,bi);
+  scatterNodes(group,nodes,rng,ox,oz,bi);
+
+  scene.add(group);
+  const ch={group,nodes};
+  WORLD.chunks.set(cx+','+cz,ch);
+  rebuildNodeList();
+  return ch;
+}
+G.seedW=99173;
+
+function inst(geoKey,geo,matKey,mat,count){
+  const m=new THREE.InstancedMesh(geo,mat,count);
+  m.castShadow=false;m.receiveShadow=false;
+  m.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+  return m;
+}
+const _dummy=new THREE.Object3D();
+
+function scatterFlora(group,rng,ox,oz,bi){
+  const M=WORLD.matCache;
+  if(!M.kelp){
+    M.kelp=addCaustics(new THREE.MeshLambertMaterial({color:0x2e7d4f}));
+    M.kelp2=addCaustics(new THREE.MeshLambertMaterial({color:0x57a05c}));
+    M.coral1=addCaustics(new THREE.MeshLambertMaterial({color:0xe2725b}));
+    M.coral2=addCaustics(new THREE.MeshLambertMaterial({color:0xc9a0dc}));
+    M.coral3=addCaustics(new THREE.MeshLambertMaterial({color:0xf6c453}));
+    M.blood=new THREE.MeshLambertMaterial({color:0x8e2b3e,emissive:0x40121c});
+    M.rock=addCaustics(new THREE.MeshLambertMaterial({color:0x5a5f6e}));
+    M.vent=new THREE.MeshLambertMaterial({color:0x2b2430,emissive:0xff5818,emissiveIntensity:1.2});
+    M.glow=new THREE.MeshBasicMaterial({color:0x7fe7ff});
+    GEO.kelp=new THREE.ConeGeometry(0.7,14,5,3,true);GEO.kelp.translate(0,7,0);
+    GEO.bush=new THREE.IcosahedronGeometry(1.1,0);
+    GEO.tube=new THREE.CylinderGeometry(0.25,0.45,2.6,5);GEO.tube.translate(0,1.3,0);
+    GEO.rock=new THREE.DodecahedronGeometry(1.6,0);
+    GEO.vent=new THREE.ConeGeometry(1.6,2.6,6);GEO.vent.translate(0,1.3,0);
+  }
+  function placeN(geoG,mat,n,s0,s1,squash=1){
+    if(n<=0)return;
+    const m=new THREE.InstancedMesh(geoG,mat,n);
+    for(let i=0;i<n;i++){
+      const x=ox+(rng()-0.5)*CHUNK,z=oz+(rng()-0.5)*CHUNK;
+      const y=terrainH(x,z);
+      const s=lerp(s0,s1,rng());
+      _dummy.position.set(x,y-0.1,z);
+      _dummy.scale.set(s,s*squash,s);
+      _dummy.rotation.set(0,rng()*TAU,0);
+      _dummy.updateMatrix();
+      m.setMatrixAt(i,_dummy.matrix);
+    }
+    m.instanceMatrix.needsUpdate=true;
+    m.frustumCulled=false; /* r128: instance matrices not in bounds */
+    group.add(m);
+  }
+  const q=G.quality;
+  const f=q===0?0.4:q===1?0.7:1;
+  if(bi===0){
+    placeN(GEO.bush,M.coral1,Math.round(14*f),0.5,1.6);
+    placeN(GEO.bush,M.coral2,Math.round(10*f),0.4,1.2);
+    placeN(GEO.tube,M.coral3,Math.round(12*f),0.6,1.5);
+    placeN(GEO.kelp,M.kelp2,Math.round(6*f),0.25,0.5);
+    placeN(GEO.rock,M.rock,Math.round(5*f),0.4,1.0);
+  }else if(bi===1){
+    placeN(GEO.kelp,M.kelp,Math.round(26*f),0.7,1.6);
+    placeN(GEO.kelp,M.kelp2,Math.round(14*f),0.4,1.0);
+    placeN(GEO.bush,M.coral2,Math.round(5*f),0.4,1.0);
+    placeN(GEO.rock,M.rock,Math.round(6*f),0.5,1.4);
+  }else if(bi===2){
+    placeN(GEO.kelp,M.blood,Math.round(16*f),0.5,1.3);
+    placeN(GEO.bush,M.blood,Math.round(8*f),0.6,1.4);
+    placeN(GEO.rock,M.rock,Math.round(9*f),0.6,1.8);
+    placeN(GEO.tube,M.coral1,Math.round(4*f),0.5,1.0);
+  }else{
+    placeN(GEO.rock,M.rock,Math.round(14*f),0.8,2.6);
+    placeN(GEO.vent,M.vent,Math.round(4*f),0.7,1.5);
+    placeN(GEO.bush,M.glow,Math.round(5*f),0.15,0.3);
+  }
+}
+const GEO={};
+
+/* ---------- resource nodes ---------- */
+const NODE_DEFS={
+  limestone:{color:0xb8b2a0,emissive:0x3a342a,geo:'rock',s:0.5,gives:()=>Math.random()<0.5?'titanium':'copper',label:'Известняк',glow:0xfff2cc},
+  copper:{color:0xe08a3c,emissive:0x9a4a10,geo:'crystal',s:0.55,gives:()=>'copper',label:'Медная руда',glow:0xffaa55},
+  quartz:{color:0xcfeffc,emissive:0x88ccdd,geo:'crystal',s:0.7,gives:()=>'quartz',label:'Кварц'},
+  kelp:{color:0x66cc55,emissive:0x1a4416,geo:'bush',s:0.55,gives:()=>'kelp',label:'Образец водорослей'},
+  gold:{color:0xffcc44,emissive:0x664400,geo:'rock',s:0.45,gives:()=>'gold',label:'Золото'},
+};
+function scatterNodes(group,nodes,rng,ox,oz,bi){
+  if(!GEO.crystal){
+    GEO.crystal=new THREE.OctahedronGeometry(0.8,0);GEO.crystal.scale(0.6,1.4,0.6);GEO.crystal.translate(0,0.7,0);
+  }
+  const table=bi===0?['limestone','quartz','kelp','copper','limestone']:
+              bi===1?['kelp','kelp','copper','limestone','quartz']:
+              bi===2?['limestone','quartz','gold','kelp','copper']:
+                     ['gold','quartz','gold','copper','limestone'];
+  const n=3+Math.floor(rng()*3);
+  for(let i=0;i<n;i++){
+    const type=table[Math.floor(rng()*table.length)];
+    const def=NODE_DEFS[type];
+    const x=ox+(rng()-0.5)*CHUNK,z=oz+(rng()-0.5)*CHUNK;
+    const y=terrainH(x,z);
+    if(!WORLD.matCache['node_'+type])WORLD.matCache['node_'+type]=new THREE.MeshLambertMaterial({color:def.color,emissive:def.emissive,emissiveIntensity:0.6});
+    const mesh=new THREE.Mesh(GEO[def.geo]||GEO.rock,WORLD.matCache['node_'+type]);
+    mesh.position.set(x,y+0.2,z);
+    mesh.scale.setScalar(def.s*lerp(0.8,1.3,rng()));
+    mesh.rotation.y=rng()*TAU;
+    mesh.userData={node:true,type,label:def.label,gives:def.gives};
+    /* glow halo so collectibles stand out */
+    if(!WORLD.glowTex){
+      const cv=document.createElement('canvas');cv.width=cv.height=64;
+      const cx2=cv.getContext('2d');
+      const gr=cx2.createRadialGradient(32,32,2,32,32,30);
+      gr.addColorStop(0,'rgba(255,255,255,0.9)');gr.addColorStop(0.4,'rgba(255,255,255,0.28)');gr.addColorStop(1,'rgba(255,255,255,0)');
+      cx2.fillStyle=gr;cx2.fillRect(0,0,64,64);
+      WORLD.glowTex=new THREE.CanvasTexture(cv);
+    }
+    const gk='glow_'+type;
+    if(!WORLD.matCache[gk])WORLD.matCache[gk]=new THREE.SpriteMaterial({map:WORLD.glowTex,color:def.glow||def.emissive||def.color,transparent:true,opacity:0.5,blending:THREE.AdditiveBlending,depthWrite:false});
+    const spr=new THREE.Sprite(WORLD.matCache[gk]);
+    spr.position.y=0.8;spr.scale.setScalar(2.6);
+    mesh.add(spr);
+    group.add(mesh);
+    nodes.push(mesh);
+  }
+}
+function rebuildNodeList(){
+  WORLD.nodeMeshes.length=0;
+  WORLD.chunks.forEach(ch=>{for(const m of ch.nodes)if(!m.userData.taken)WORLD.nodeMeshes.push(m);});
+}
+
+function updateChunks(){
+  const cx=Math.round(player.pos.x/CHUNK),cz=Math.round(player.pos.z/CHUNK);
+  let changed=false;
+  for(let dx=-VIEW;dx<=VIEW;dx++)for(let dz=-VIEW;dz<=VIEW;dz++){
+    const k=(cx+dx)+','+(cz+dz);
+    if(!WORLD.chunks.has(k)){buildChunk(cx+dx,cz+dz);changed=true;}
+  }
+  WORLD.chunks.forEach((ch,k)=>{
+    const [x,z]=k.split(',').map(Number);
+    if(Math.abs(x-cx)>VIEW+1||Math.abs(z-cz)>VIEW+1){
+      scene.remove(ch.group);
+      ch.group.traverse(o=>{if(o.geometry&&!Object.values(GEO).includes(o.geometry))o.geometry.dispose();});
+      WORLD.chunks.delete(k);
+      changed=true;
+    }
+  });
+  if(changed)rebuildNodeList();
+}
+
+/* ---------- water surface & sky ---------- */
+let waterMesh,skyMesh,sunSprite;
+function buildWaterSky(){
+  const wgeo=new THREE.PlaneGeometry(1600,1600,96,96);
+  wgeo.rotateX(-Math.PI/2);
+  const wmat=new THREE.ShaderMaterial({
+    transparent:true,side:THREE.DoubleSide,depthWrite:false,
+    uniforms:{uTime:UNI.time,uSun:UNI.sunFac,uCam:{value:new THREE.Vector3()},uSunDir:{value:new THREE.Vector3(0,1,0)}},
+    vertexShader:`uniform float uTime;varying vec3 vWp;varying vec3 vN;
+void main(){
+  vec3 p=position;
+  float w1=sin(p.x*0.08+uTime*1.1)*0.45+sin(p.z*0.06-uTime*0.8)*0.4;
+  float w2=sin((p.x+p.z)*0.15+uTime*1.7)*0.18;
+  p.y+=w1+w2;
+  vN=normalize(vec3(-cos(p.x*0.08+uTime*1.1)*0.04,1.0,-cos(p.z*0.06-uTime*0.8)*0.03));
+  vWp=(modelMatrix*vec4(p,1.0)).xyz;
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
+}`,
+    fragmentShader:`uniform vec3 uCam;uniform vec3 uSunDir;uniform float uSun;uniform float uTime;
+varying vec3 vWp;varying vec3 vN;
+void main(){
+  vec3 V=normalize(uCam-vWp);
+  bool below=uCam.y<0.0;
+  vec3 N=below?-vN:vN;
+  float fres=pow(1.0-max(0.0,dot(V,N)),3.0);
+  float spec=pow(max(0.0,dot(reflect(-uSunDir,vN),V)),120.0)*uSun;
+  float glit=pow(max(0.0,sin(vWp.x*2.3+uTime*3.0)*sin(vWp.z*2.1-uTime*2.2)),16.0)*0.4*uSun;
+  vec3 deepC=mix(vec3(0.0,0.06,0.12),vec3(0.0,0.25,0.38),uSun);
+  vec3 skyC=mix(vec3(0.02,0.03,0.08),vec3(0.45,0.7,0.85),uSun);
+  vec3 col=below
+    ? mix(skyC*1.2,vec3(0.6,0.85,0.95)*uSun+vec3(0.02),fres)+spec*vec3(1.0)
+    : mix(deepC,skyC,fres)+spec*vec3(1.0,0.95,0.8)+glit;
+  float a=below?mix(0.22,0.85,fres):mix(0.72,0.95,fres);
+  float dist=length(uCam-vWp);
+  a*=1.0-smoothstep(380.0,780.0,dist);
+  gl_FragColor=vec4(col,a);
+}`,
+  });
+  waterMesh=new THREE.Mesh(wgeo,wmat);
+  waterMesh.renderOrder=2;
+  scene.add(waterMesh);
+
+  const sgeo=new THREE.SphereGeometry(900,24,16);
+  const smat=new THREE.ShaderMaterial({
+    side:THREE.BackSide,depthWrite:false,
+    uniforms:{uSun:UNI.sunFac,uSunDir:{value:new THREE.Vector3(0,1,0)}},
+    vertexShader:`varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+    fragmentShader:`uniform float uSun;uniform vec3 uSunDir;varying vec3 vP;
+void main(){
+  vec3 d=normalize(vP);
+  float h=max(0.0,d.y);
+  vec3 day=mix(vec3(0.65,0.8,0.9),vec3(0.15,0.42,0.75),h);
+  vec3 night=mix(vec3(0.03,0.04,0.1),vec3(0.0,0.01,0.04),h);
+  vec3 col=mix(night,day,uSun);
+  float sun=pow(max(0.0,dot(d,uSunDir)),600.0);
+  col+=vec3(1.0,0.9,0.6)*sun*3.0*uSun;
+  float halo=pow(max(0.0,dot(d,uSunDir)),8.0);
+  col+=vec3(1.0,0.7,0.4)*halo*0.25*uSun;
+  // stars
+  float st=fract(sin(dot(floor(d.xy*120.0)+floor(d.z*120.0),vec2(12.9898,78.233)))*43758.5453);
+  col+=vec3(step(0.997,st))*(1.0-uSun)*0.8*step(0.1,h);
+  gl_FragColor=vec4(col,1.0);
+}`,
+  });
+  skyMesh=new THREE.Mesh(sgeo,smat);
+  skyMesh.renderOrder=-1;
+  scene.add(skyMesh);
+}
+
+/* ---------- lifepod & artifacts ---------- */
+let podGroup,podLight,beaconBeam;
+function buildPod(){
+  podGroup=new THREE.Group();
+  const bodyGeo=THREE.CapsuleGeometry?new THREE.CapsuleGeometry(2,2,6,12):new THREE.CylinderGeometry(1.9,2.1,3.6,14);
+  const body=new THREE.Mesh(bodyGeo,new THREE.MeshStandardMaterial({color:0xdd4422,metalness:0.4,roughness:0.5}));
+  body.castShadow=true;
+  podGroup.add(body);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(2.6,0.35,8,20),new THREE.MeshStandardMaterial({color:0xeeeeee,metalness:0.6,roughness:0.4}));
+  ring.rotation.x=Math.PI/2;ring.position.y=-0.6;
+  podGroup.add(ring);
+  const winm=new THREE.Mesh(new THREE.SphereGeometry(0.9,10,8),new THREE.MeshBasicMaterial({color:0x9fdcff}));
+  winm.position.set(0,1.0,1.6);winm.scale.z=0.4;
+  podGroup.add(winm);
+  podLight=new THREE.PointLight(0xffaa66,1.2,30);
+  podLight.position.set(0,3,0);
+  podGroup.add(podLight);
+  const beamGeo=new THREE.CylinderGeometry(0.18,0.5,60,8,1,true);
+  beamGeo.translate(0,30,0);
+  beaconBeam=new THREE.Mesh(beamGeo,new THREE.MeshBasicMaterial({color:0x66ffcc,transparent:true,opacity:0.0,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false}));
+  podGroup.add(beaconBeam);
+  podGroup.position.set(0,-0.4,0);
+  scene.add(podGroup);
+}
+const ARTIFACT_SPOTS=[
+  {ang:0.7, d:105, name:'Фрагмент антенны'},
+  {ang:2.3, d:215, name:'Фрагмент передатчика'},
+  {ang:4.1, d:360, name:'Фрагмент усилителя'},
+  {ang:5.5, d:520, name:'Ядро маяка'},
+];
+function buildArtifacts(){
+  const geo=new THREE.OctahedronGeometry(1.0,1);
+  ARTIFACT_SPOTS.forEach((s,i)=>{
+    const x=Math.cos(s.ang)*s.d,z=Math.sin(s.ang)*s.d;
+    const y=terrainH(x,z)+1.4;
+    const mat=new THREE.MeshStandardMaterial({color:0x55ffee,emissive:0x16e0c8,emissiveIntensity:1.4,metalness:0.7,roughness:0.25});
+    const mesh=new THREE.Mesh(geo,mat);
+    mesh.position.set(x,y,z);
+    const pillarGeo=new THREE.CylinderGeometry(0.25,0.9,46,8,1,true);
+    pillarGeo.translate(0,23,0);
+    const pillar=new THREE.Mesh(pillarGeo,new THREE.MeshBasicMaterial({color:0x35ffe0,transparent:true,opacity:0.25,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,depthWrite:false}));
+    pillar.position.copy(mesh.position);
+    scene.add(mesh);scene.add(pillar);
+    WORLD.artifacts.push({mesh,pillar,taken:false,name:s.name,x,y,z});
+  });
+}
+
+/* ---------- scene init ---------- */
+function initScene(){
+  renderer=new THREE.WebGLRenderer({antialias:G.quality>0,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,G.quality===2?2:1));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=G.quality>0;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputEncoding=THREE.sRGBEncoding;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=0.95;
+  document.getElementById('game').appendChild(renderer.domElement);
+
+  scene=new THREE.Scene();
+  scene.fog=new THREE.FogExp2(0x2a8fbd,0.02);
+  camera=new THREE.PerspectiveCamera(G.fov,innerWidth/innerHeight,0.1,1500);
+
+  sunLight=new THREE.DirectionalLight(0xfff2dd,1.4);
+  sunLight.castShadow=G.quality>0;
+  sunLight.shadow.mapSize.set(G.quality===2?2048:1024,G.quality===2?2048:1024);
+  sunLight.shadow.camera.left=-90;sunLight.shadow.camera.right=90;
+  sunLight.shadow.camera.top=90;sunLight.shadow.camera.bottom=-90;
+  sunLight.shadow.camera.far=400;
+  sunLight.shadow.bias=-0.0008;
+  scene.add(sunLight);scene.add(sunLight.target);
+  hemiLight=new THREE.HemisphereLight(0x9fd8ff,0x14303a,0.7);
+  scene.add(hemiLight);
+  moonLight=new THREE.DirectionalLight(0x6688ff,0.0);
+  scene.add(moonLight);
+
+  buildWaterSky();
+  buildPod();
+  buildArtifacts();
+
+  window.addEventListener('resize',()=>{
+    camera.aspect=innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth,innerHeight);
+  });
+}
+
+/* ============ FAUNA: fish schools, jellyfish, manta, leviathan ============ */
+const FAUNA={schools:[],jellies:null,manta:null,lev:null};
+
+function makeFishGeo(len=0.5){
+  const g=new THREE.ConeGeometry(len*0.28,len,4);
+  g.rotateX(Math.PI/2);
+  return g;
+}
+
+class School{
+  constructor(count,color,size,biome){
+    this.biome=biome;
+    this.count=count;
+    this.mesh=new THREE.InstancedMesh(makeFishGeo(size),new THREE.MeshLambertMaterial({color,emissive:new THREE.Color(color).multiplyScalar(0.15)}),count);
+    this.mesh.frustumCulled=false;
+    scene.add(this.mesh);
+    this.center=new THREE.Vector3();
+    this.target=new THREE.Vector3();
+    this.heading=new THREE.Vector3(1,0,0);
+    this.off=[];
+    for(let i=0;i<count;i++){
+      this.off.push(new THREE.Vector3(rand(-4,4),rand(-2,2),rand(-4,4)));
+    }
+    this.phase=rand(TAU);
+    this.speed=rand(2.2,3.6);
+    this.retarget(true);
+  }
+  retarget(init){
+    const a=rand(TAU),d=init?rand(15,45):rand(25,70);
+    const px=player.pos.x+Math.cos(a)*d,pz=player.pos.z+Math.sin(a)*d;
+    const ty=terrainH(px,pz);
+    this.target.set(px,clamp(rand(ty+3,Math.min(-2,ty+20)),ty+2,-1.5),pz);
+    if(init)this.center.copy(this.target).add(new THREE.Vector3(rand(-20,20),0,rand(-20,20)));
+  }
+  update(dt,t){
+    const toT=this.target.clone().sub(this.center);
+    if(toT.length()<6||this.center.distanceTo(player.pos)>120)this.retarget(this.center.distanceTo(player.pos)>120);
+    toT.normalize();
+    this.heading.lerp(toT,dt*0.8).normalize();
+    this.center.addScaledVector(this.heading,this.speed*dt);
+    const ty=terrainH(this.center.x,this.center.z);
+    this.center.y=clamp(this.center.y,ty+1.5,-1.2);
+    const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),this.heading);
+    for(let i=0;i<this.count;i++){
+      const o=this.off[i];
+      const wig=Math.sin(t*6+i*1.7+this.phase)*0.35;
+      _dummy.position.set(
+        this.center.x+o.x+Math.sin(t*0.9+i)*0.8,
+        this.center.y+o.y+Math.sin(t*1.3+i*2)*0.5,
+        this.center.z+o.z+Math.cos(t*0.8+i)*0.8);
+      _dummy.quaternion.copy(q);
+      _dummy.rotateY(wig);
+      _dummy.scale.setScalar(1);
+      _dummy.updateMatrix();
+      this.mesh.setMatrixAt(i,_dummy.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate=true;
+  }
+}
+
+function buildFauna(){
+  const q=G.quality;
+  const sc=q===0?0.5:q===1?0.8:1;
+  FAUNA.schools.push(new School(Math.round(22*sc),0xffd24d,0.5,0)); // peepers
+  FAUNA.schools.push(new School(Math.round(18*sc),0x7ec8e3,0.45,0));
+  FAUNA.schools.push(new School(Math.round(16*sc),0x9fe066,0.6,1));
+  FAUNA.schools.push(new School(Math.round(14*sc),0xd96a8b,0.7,2));
+  FAUNA.schools.push(new School(Math.round(12*sc),0x8a7fff,0.55,3));
+
+  /* jellyfish */
+  const jc=Math.round(14*sc);
+  const jgeo=new THREE.SphereGeometry(0.7,8,6,0,TAU,0,Math.PI*0.55);
+  const jmat=new THREE.MeshBasicMaterial({color:0xff9fe0,transparent:true,opacity:0.5,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  FAUNA.jellies=new THREE.InstancedMesh(jgeo,jmat,jc);
+  FAUNA.jellies.frustumCulled=false;
+  FAUNA.jellyData=[];
+  for(let i=0;i<jc;i++){
+    FAUNA.jellyData.push({x:rand(-200,200),y:rand(-40,-6),z:rand(-200,200),ph:rand(TAU),s:rand(0.7,1.8)});
+  }
+  scene.add(FAUNA.jellies);
+
+  /* manta */
+  const mg=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.SphereGeometry(1.4,10,8),new THREE.MeshStandardMaterial({color:0x33424f,metalness:0.1,roughness:0.7}));
+  body.scale.set(1.6,0.4,2.2);
+  mg.add(body);
+  const wingG=new THREE.ConeGeometry(2.6,5.5,3);
+  const wingM=new THREE.MeshStandardMaterial({color:0x46586a,roughness:0.7});
+  const w1=new THREE.Mesh(wingG,wingM);w1.rotation.z=Math.PI/2;w1.rotation.y=0.2;w1.position.x=-3.4;w1.scale.y=0.6;
+  const w2=new THREE.Mesh(wingG,wingM);w2.rotation.z=-Math.PI/2;w2.rotation.y=-0.2;w2.position.x=3.4;w2.scale.y=0.6;
+  mg.add(w1);mg.add(w2);
+  mg.userData={w1,w2,ang:0};
+  scene.add(mg);
+  FAUNA.manta=mg;
+
+  buildLeviathan();
+}
+
+/* ---------- leviathan ---------- */
+function buildLeviathan(){
+  const g=new THREE.Group();
+  const segs=[];
+  const mat=new THREE.MeshStandardMaterial({color:0x6e1f2e,roughness:0.55,metalness:0.1,emissive:0x1c0508});
+  const headMat=new THREE.MeshStandardMaterial({color:0x82293a,roughness:0.5,emissive:0x2a060c});
+  const head=new THREE.Mesh(new THREE.ConeGeometry(2.2,5,8),headMat);
+  head.rotation.x=-Math.PI/2;
+  const headG=new THREE.Group();headG.add(head);
+  const eyeM=new THREE.MeshBasicMaterial({color:0xffe04d});
+  const e1=new THREE.Mesh(new THREE.SphereGeometry(0.35,6,5),eyeM);e1.position.set(-1.0,0.7,-1.2);
+  const e2=e1.clone();e2.position.x=1.0;
+  headG.add(e1);headG.add(e2);
+  const jaw=new THREE.Mesh(new THREE.ConeGeometry(1.4,3,6),new THREE.MeshStandardMaterial({color:0x3a0d15}));
+  jaw.rotation.x=-Math.PI/2-0.5;jaw.position.set(0,-0.9,-1.4);
+  headG.add(jaw);
+  g.add(headG);
+  segs.push(headG);
+  for(let i=1;i<9;i++){
+    const r=2.0*(1-i/10);
+    const s=new THREE.Mesh(new THREE.SphereGeometry(r,8,6),mat);
+    g.add(s);
+    segs.push(s);
+  }
+  const finG=new THREE.ConeGeometry(0.8,2.4,4);
+  for(const idx of [2,4]){
+    const f1=new THREE.Mesh(finG,mat);f1.rotation.z=Math.PI/2;f1.position.x=-1.8;segs[idx].add(f1);
+    const f2=new THREE.Mesh(finG,mat);f2.rotation.z=-Math.PI/2;f2.position.x=1.8;segs[idx].add(f2);
+  }
+  scene.add(g);
+  const home=new THREE.Vector3(Math.cos(5.5)*520,0,Math.sin(5.5)*520);
+  home.y=terrainH(home.x,home.z)+18;
+  FAUNA.lev={
+    group:g,segs,
+    pos:home.clone().add(new THREE.Vector3(40,5,0)),
+    home,
+    heading:new THREE.Vector3(1,0,0),
+    state:'patrol', // patrol | chase | retreat
+    biteCd:0,bites:0,retreatT:0,roared:false,
+    trail:[],
+  };
+  for(let i=0;i<9;i++)FAUNA.lev.trail.push(FAUNA.lev.pos.clone());
+}
+
+function updateLeviathan(dt){
+  const L=FAUNA.lev;
+  if(!L)return;
+  const toPlayer=player.pos.clone().sub(L.pos);
+  const dP=toPlayer.length();
+  let speed=5;
+  L.biteCd-=dt;
+
+  if(L.state==='patrol'){
+    if(dP<70&&player.pos.y<-25){
+      L.state='chase';
+      if(!L.roared){SFX.roar();L.roared=true;toast('⚠️ ЛЕВИАФАН!','Он тебя заметил. ПЛЫВИ!');uiBossWarn(true);}
+      else{SFX.roar();uiBossWarn(true);}
+    }
+    const t=G.time*0.12;
+    const tgt=L.home.clone().add(new THREE.Vector3(Math.cos(t)*55,Math.sin(t*0.7)*10,Math.sin(t)*55));
+    const dir=tgt.sub(L.pos);
+    if(dir.length()>1)L.heading.lerp(dir.normalize(),dt*0.5).normalize();
+  }else if(L.state==='chase'){
+    speed=dP>25?9.5:8.5;
+    L.heading.lerp(toPlayer.clone().normalize(),dt*(dP<15?3.2:1.6)).normalize();
+    if(dP<5.2&&L.biteCd<=0){
+      L.biteCd=2.6;
+      L.bites++;
+      damagePlayer(34,'Атака левиафана');
+      SFX.bite();
+      shake(1.2);
+      const kb=toPlayer.clone().normalize();
+      player.vel.addScaledVector(kb,14);
+      G.stats.bites++;
+      if(L.bites>=2){L.state='retreat';L.retreatT=11;L.bites=0;uiBossWarn(false);if(player.hp>0)unlock('survivor');}
+    }
+    if(dP>110||player.pos.y>-8){L.state='retreat';L.retreatT=8;L.bites=0;uiBossWarn(false);if(player.hp>0)unlock('survivor');}
+  }else{ // retreat
+    L.retreatT-=dt;
+    speed=7;
+    const dir=L.home.clone().sub(L.pos);
+    if(dir.length()>2)L.heading.lerp(dir.normalize(),dt*0.8).normalize();
+    if(L.retreatT<=0)L.state='patrol';
+  }
+  L.pos.addScaledVector(L.heading,speed*dt);
+  const ty=terrainH(L.pos.x,L.pos.z);
+  L.pos.y=clamp(L.pos.y,ty+3,-6);
+
+  /* body trail */
+  L.trail[0].lerp(L.pos,Math.min(1,dt*10));
+  for(let i=1;i<L.trail.length;i++){
+    const prev=L.trail[i-1],cur=L.trail[i];
+    const d=cur.clone().sub(prev);
+    const len=d.length(),want=2.2;
+    if(len>want)cur.copy(prev).addScaledVector(d.normalize(),want);
+  }
+  const t=G.time;
+  for(let i=0;i<L.segs.length;i++){
+    const p=L.trail[i];
+    const sway=Math.sin(t*3-i*0.8)*0.35*(i/9);
+    L.segs[i].position.set(p.x+sway,p.y+Math.sin(t*2-i*0.5)*0.15,p.z);
+    if(i===0){
+      const look=L.pos.clone().addScaledVector(L.heading,5);
+      L.segs[0].lookAt(look);
+    }
+  }
+}
+
+function updateFauna(dt){
+  const t=G.time;
+  for(const s of FAUNA.schools)s.update(dt,t);
+  /* jellies drift around player */
+  const J=FAUNA.jellies;
+  if(J){
+    for(let i=0;i<FAUNA.jellyData.length;i++){
+      const d=FAUNA.jellyData[i];
+      d.y+=Math.sin(t*0.8+d.ph)*dt*0.4;
+      let dx=d.x-player.pos.x,dz=d.z-player.pos.z;
+      if(Math.abs(dx)>130)d.x=player.pos.x-Math.sign(dx)*120;
+      if(Math.abs(dz)>130)d.z=player.pos.z-Math.sign(dz)*120;
+      const ty=terrainH(d.x,d.z);
+      d.y=clamp(d.y,ty+3,-4);
+      const pul=1+Math.sin(t*2.2+d.ph)*0.18;
+      _dummy.position.set(d.x,d.y,d.z);
+      _dummy.scale.set(d.s*pul,d.s,d.s*pul);
+      _dummy.rotation.set(0,0,0);
+      _dummy.updateMatrix();
+      J.setMatrixAt(i,_dummy.matrix);
+    }
+    J.instanceMatrix.needsUpdate=true;
+  }
+  /* manta circles in mid biomes */
+  const M=FAUNA.manta;
+  if(M){
+    M.userData.ang+=dt*0.12;
+    const a=M.userData.ang,R=210;
+    const nx=Math.cos(a)*R,nz=Math.sin(a)*R;
+    const ny=Math.max(terrainH(nx,nz)+8,-26)+Math.sin(t*0.5)*3;
+    const prev=M.position.clone();
+    M.position.set(nx,ny,nz);
+    if(prev.lengthSq()>0)M.lookAt(prev.add(M.position.clone().sub(prev).multiplyScalar(2)));
+    const flap=Math.sin(t*1.6)*0.45;
+    M.userData.w1.rotation.x=flap;
+    M.userData.w2.rotation.x=-flap;
+  }
+  updateLeviathan(dt);
+}
+
+/* ============ FX: plankton, bubbles, god rays, atmosphere, shake ============ */
+const FX={shakeT:0,shakeA:0};
+
+let plankton,planktonPos,godrays,bubblePool=[];
+function buildFX(){
+  /* plankton points around camera */
+  const q=G.quality;
+  const N=q===0?200:q===1?420:700;
+  planktonPos=new Float32Array(N*3);
+  for(let i=0;i<N;i++){
+    planktonPos[i*3]=rand(-30,30);planktonPos[i*3+1]=rand(-30,30);planktonPos[i*3+2]=rand(-30,30);
+  }
+  const pg=new THREE.BufferGeometry();
+  pg.setAttribute('position',new THREE.BufferAttribute(planktonPos,3));
+  plankton=new THREE.Points(pg,new THREE.PointsMaterial({color:0xbfe8ff,size:0.07,transparent:true,opacity:0.55,depthWrite:false}));
+  plankton.frustumCulled=false;
+  scene.add(plankton);
+
+  /* god rays: additive tilted planes hanging from surface */
+  godrays=new THREE.Group();
+  const rg=new THREE.PlaneGeometry(4,46);
+  rg.translate(0,-23,0);
+  const rm=new THREE.MeshBasicMaterial({color:0x9fdfff,transparent:true,opacity:0.06,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  const rayN=q===0?8:q===1?14:22;
+  for(let i=0;i<rayN;i++){
+    const m=new THREE.Mesh(rg,rm);
+    m.position.set(rand(-70,70),0,rand(-70,70));
+    m.rotation.y=rand(TAU);
+    m.rotation.z=rand(-0.12,0.12);
+    godrays.add(m);
+  }
+  scene.add(godrays);
+
+  /* bubbles pool */
+  const bg=new THREE.SphereGeometry(0.09,5,4);
+  const bm=new THREE.MeshBasicMaterial({color:0xd9f4ff,transparent:true,opacity:0.7});
+  for(let i=0;i<70;i++){
+    const m=new THREE.Mesh(bg,bm);
+    m.visible=false;
+    m.userData={life:0,vx:0,vy:0,vz:0};
+    scene.add(m);
+    bubblePool.push(m);
+  }
+}
+function spawnBubble(x,y,z,big=false){
+  const m=bubblePool.find(b=>!b.visible);
+  if(!m)return;
+  m.visible=true;
+  m.position.set(x,y,z);
+  m.scale.setScalar(big?rand(1.2,2.4):rand(0.6,1.3));
+  m.userData.life=rand(1.5,3);
+  m.userData.vx=rand(-0.3,0.3);m.userData.vy=rand(1.2,2.2);m.userData.vz=rand(-0.3,0.3);
+}
+function burstBubbles(p,n=6){for(let i=0;i<n;i++)spawnBubble(p.x+rand(-0.4,0.4),p.y+rand(-0.4,0.4),p.z+rand(-0.4,0.4));}
+
+function shake(a){FX.shakeA=Math.max(FX.shakeA,a);FX.shakeT=0.5;}
+
+let ventT=0;
+function updateFX(dt){
+  /* pulse collectible node glow */
+  const npulse=0.55+0.35*Math.sin(G.time*2.6);
+  for(const k in WORLD.matCache){
+    if(k.startsWith('node_'))WORLD.matCache[k].emissiveIntensity=npulse+0.25;
+    else if(k.startsWith('glow_'))WORLD.matCache[k].opacity=npulse*0.75;
+  }
+  /* plankton wrap-around camera */
+  const cp=camera.position;
+  const pos=plankton.geometry.attributes.position;
+  plankton.position.set(0,0,0);
+  for(let i=0;i<pos.count;i++){
+    let x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    y+=Math.sin(G.time*0.7+i)*dt*0.12;
+    x+=dt*0.25;
+    if(x-cp.x>30)x-=60;if(cp.x-x>30)x+=60;
+    if(y-cp.y>30)y-=60;if(cp.y-y>30)y+=60;
+    if(z-cp.z>30)z-=60;if(cp.z-z>30)z+=60;
+    pos.setXYZ(i,x,y,z);
+  }
+  pos.needsUpdate=true;
+  plankton.visible=cp.y<0;
+
+  /* god rays follow player, fade by sun and depth */
+  godrays.position.set(Math.round(cp.x/20)*20,0,Math.round(cp.z/20)*20);
+  const sunF=UNI.sunFac.value;
+  godrays.visible=cp.y<0&&sunF>0.1;
+  godrays.children.forEach((m,i)=>{
+    m.material.opacity=0.05*sunF*(0.7+0.3*Math.sin(G.time*0.6+i*2.1));
+  });
+
+  /* bubbles */
+  for(const b of bubblePool){
+    if(!b.visible)continue;
+    b.userData.life-=dt;
+    b.position.x+=b.userData.vx*dt;
+    b.position.y+=b.userData.vy*dt;
+    b.position.z+=b.userData.vz*dt;
+    b.position.x+=Math.sin(G.time*4+b.id)*dt*0.4;
+    if(b.userData.life<=0||b.position.y>-0.2)b.visible=false;
+  }
+  /* player exhale */
+  ventT-=dt;
+  if(ventT<=0&&player.pos.y<-1&&G.state==='play'){
+    ventT=3+rand(1.5);
+    burstBubbles(player.pos.clone().add(new THREE.Vector3(0,0.3,0)),3);
+    if(Math.random()<0.4)SFX.bubble();
+  }
+}
+
+/* ---------- per-frame atmosphere: fog, lights, sky ---------- */
+const _fogC=new THREE.Color(),_tmpC=new THREE.Color();
+function updateAtmosphere(){
+  const depth=Math.max(0,-camera.position.y);
+  const sunAng=(G.dayT-0.25)*TAU;            // dayT 0.25 = sunrise
+  const sunY=Math.sin(sunAng);
+  const sunFac=clamp(sunY*1.6+0.12,0.02,1);
+  UNI.sunFac.value=sunFac;
+  const sd=new THREE.Vector3(Math.cos(sunAng)*0.7,Math.max(0.05,sunY),0.45).normalize();
+  sunLight.position.copy(camera.position).addScaledVector(sd,140);
+  sunLight.target.position.copy(camera.position);
+  waterMesh.material.uniforms.uSunDir.value.copy(sd);
+  waterMesh.material.uniforms.uCam.value.copy(camera.position);
+  skyMesh.material.uniforms.uSunDir.value.copy(sd);
+  skyMesh.position.copy(camera.position);
+  waterMesh.position.set(camera.position.x,0,camera.position.z);
+
+  const bi=biomeIndexAt(camera.position.x,camera.position.z);
+  const B=BIOMES[bi];
+  const underwater=camera.position.y<0;
+  /* red light absorption: shift light teal with depth */
+  const absorbF=underwater?smoothstep(0,20,depth)*0.85:0;
+  sunLight.color.setHex(0xfff2dd).lerp(_tmpC.setHex(0x4fc4e8),absorbF);
+  hemiLight.color.setHex(0xbfe4ff).lerp(_tmpC.setHex(0x3fa8c8),absorbF*0.8);
+  if(underwater){
+    _fogC.setHex(B.fog);
+    const dFac=smoothstep(0,110,depth);
+    _tmpC.setHex(0x02040c);
+    _fogC.lerp(_tmpC,dFac*0.9);
+    _fogC.multiplyScalar(lerp(0.15,1,sunFac));
+    scene.fog.color.copy(_fogC);
+    scene.fog.density=lerp(0.021,0.042,dFac)*(bi===3?1.3:1);
+    sunLight.intensity=lerp(0.08,1.15,sunFac)*lerp(1,0.1,dFac);
+    hemiLight.intensity=lerp(0.1,0.5,sunFac)*lerp(1,0.22,dFac);
+  }else{
+    _fogC.setHex(0x9fc8dd).multiplyScalar(lerp(0.1,1,sunFac));
+    scene.fog.color.copy(_fogC);
+    scene.fog.density=0.0035;
+    sunLight.intensity=lerp(0.05,1.6,sunFac);
+    hemiLight.intensity=lerp(0.1,0.8,sunFac);
+  }
+  skyMesh.visible=camera.position.y>-1.5;
+  moonLight.intensity=(1-sunFac)*0.25;
+  moonLight.position.copy(camera.position).add(new THREE.Vector3(-60,80,40));
+  renderer.setClearColor(scene.fog.color);
+
+  /* beacon beam pulse */
+  if(WORLD.beaconActivated){
+    beaconBeam.material.opacity=0.5+Math.sin(G.time*4)*0.25;
+  }
+  /* artifact spin */
+  for(const a of WORLD.artifacts){
+    if(a.taken){a.mesh.visible=false;a.pillar.visible=false;continue;}
+    a.mesh.rotation.y+=0.016;
+    a.mesh.position.y=a.y+Math.sin(G.time*1.5)*0.3;
+    a.pillar.material.opacity=0.16+0.1*Math.sin(G.time*2.5);
+  }
+  podGroup.position.y=-0.4+Math.sin(G.time*0.9)*0.25;
+  podGroup.rotation.z=Math.sin(G.time*0.7)*0.03;
+  podLight.intensity=1.0+(1-sunFac)*1.4;
+}
+
+/* ============ PLAYER: swim physics, look, O2/HP, interact, craft ============ */
+const player={
+  pos:new THREE.Vector3(0,2.2,6),
+  vel:new THREE.Vector3(),
+  yaw:Math.PI,pitch:0,
+  hp:100,hpmax:100,
+  o2:45,o2max:45,
+  dead:false,
+  lightOn:false,
+  lastBiome:-1,
+  idleOutT:0,
+};
+let flashlight;
+
+function initPlayer(){
+  flashlight=new THREE.SpotLight(0xcfe9ff,0,40,0.6,0.45,1.2);
+  scene.add(flashlight);
+  scene.add(flashlight.target);
+  document.body.addEventListener('click',()=>{
+    if(G.state==='play'&&document.pointerLockElement!==document.body){
+      document.body.requestPointerLock&&document.body.requestPointerLock();
+    }
+  });
+  document.addEventListener('mousemove',e=>{
+    if(G.state!=='play'||document.pointerLockElement!==document.body)return;
+    player.yaw-=e.movementX*0.0022*G.sens;
+    player.pitch-=e.movementY*0.0022*G.sens;
+    player.pitch=clamp(player.pitch,-1.5,1.5);
+  });
+  document.addEventListener('pointerlockchange',()=>{
+    if(document.pointerLockElement!==document.body&&G.state==='play')pauseGame();
+  });
+}
+
+function playerSpeed(){
+  let s=5.0;
+  if(TECH.fins)s*=1.4;
+  if(TECH.seaglide&&KEY.ShiftLeft)s*=1.8;
+  return s;
+}
+
+function damagePlayer(d,src){
+  if(player.dead||G.state!=='play')return;
+  player.hp-=d;
+  uiDamageFlash();
+  SFX.hurt();
+  if(player.hp<=0){player.hp=0;die(src);}
+  uiBars();
+}
+
+function die(src){
+  if(player.dead)return;
+  player.dead=true;
+  G.state='dead';
+  document.exitPointerLock&&document.exitPointerLock();
+  SFX.die();
+  uiShow('deathScreen');
+  document.getElementById('deathCause').textContent=src||'Океан забрал тебя';
+  uiBossWarn(false);
+}
+function respawn(){
+  player.dead=false;
+  player.pos.set(0,1.5,6);
+  player.vel.set(0,0,0);
+  player.hp=player.hpmax;
+  player.o2=player.o2max;
+  /* lose half of raw resources */
+  for(const k of ['titanium','copper','quartz','gold','kelp'])INV[k]=Math.floor(INV[k]/2);
+  uiHideAll();
+  G.state='play';
+  uiBars();uiInv();
+  toast('Спасательная капсула','Ты очнулся. Половина ресурсов утеряна.');
+}
+
+/* ---------- interact ---------- */
+const _ray=new THREE.Raycaster();
+let lookTarget=null;
+function findLookTarget(){
+  lookTarget=null;
+  const dir=new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  _ray.set(camera.position,dir);
+  _ray.far=4.5;
+  /* artifacts */
+  for(const a of WORLD.artifacts){
+    if(a.taken)continue;
+    if(camera.position.distanceTo(a.mesh.position)<5){
+      const hit=_ray.intersectObject(a.mesh,false);
+      if(hit.length){lookTarget={kind:'artifact',a};return;}
+      if(camera.position.distanceTo(a.mesh.position)<3.2){lookTarget={kind:'artifact',a};return;}
+    }
+  }
+  /* nodes */
+  const near=WORLD.nodeMeshes.filter(m=>!m.userData.taken&&m.position.distanceTo(camera.position)<6);
+  if(near.length){
+    const hits=_ray.intersectObjects(near,false);
+    if(hits.length){lookTarget={kind:'node',mesh:hits[0].object};return;}
+  }
+  /* beacon activation at pod */
+  if(canActivateBeacon()&&player.pos.distanceTo(podGroup.position)<9){
+    lookTarget={kind:'beacon'};
+  }
+}
+function canActivateBeacon(){
+  return !WORLD.beaconActivated&&INV.fragments>=4&&INV.powercell>=1;
+}
+function interact(){
+  if(G.state!=='play')return;
+  findLookTarget();
+  if(!lookTarget)return;
+  if(lookTarget.kind==='node'){
+    const m=lookTarget.mesh;
+    m.userData.taken=true;
+    m.visible=false;
+    const got=m.userData.gives();
+    INV[got]++;
+    G.stats.collected++;
+    rebuildNodeList();
+    burstBubbles(m.position,8);
+    SFX.pickup();
+    const names={titanium:'Титан',copper:'Медь',quartz:'Кварц',gold:'Золото',kelp:'Водоросли'};
+    toast('+1 '+names[got],m.userData.label);
+    uiInv();
+  }else if(lookTarget.kind==='artifact'){
+    const a=lookTarget.a;
+    a.taken=true;
+    INV.fragments++;
+    G.stats.collected++;
+    SFX.chime();
+    burstBubbles(a.mesh.position,12);
+    toast('📡 '+a.name,'Фрагменты маяка: '+INV.fragments+'/4');
+    unlock('frag1');
+    if(INV.fragments>=4)unlock('allfrag');
+    uiInv();uiObjective();
+    saveGame();
+  }else if(lookTarget.kind==='beacon'){
+    activateBeacon();
+  }
+}
+function activateBeacon(){
+  if(!canActivateBeacon())return;
+  WORLD.beaconActivated=true;
+  INV.powercell--;
+  SFX.win();
+  unlock('rescued');
+  setTimeout(()=>winGame(),2500);
+  toast('🛰️ МАЯК АКТИВИРОВАН','Сигнал отправлен. Помощь уже близко!');
+  saveGame();
+}
+function winGame(){
+  if(G.state==='win')return;
+  G.state='win';
+  document.exitPointerLock&&document.exitPointerLock();
+  const m=Math.floor(G.time/60),s=Math.floor(G.time%60);
+  document.getElementById('winStats').innerHTML=
+    'Время: <b>'+m+' мин '+s+' сек</b><br>Собрано ресурсов: <b>'+G.stats.collected+'</b><br>'+
+    'Создано предметов: <b>'+G.stats.crafted+'</b><br>Макс. глубина: <b>'+Math.round(G.stats.maxDepth)+' м</b><br>'+
+    'Укусов левиафана пережито: <b>'+G.stats.bites+'</b>';
+  uiShow('winScreen');
+  clearSave();
+}
+
+/* ---------- crafting ---------- */
+function canCraft(r){
+  if(!r.repeat&&(TECH[r.id]||(r.id==='powercell'&&INV.powercell>0)))return false;
+  for(const k in r.cost)if(INV[k]<r.cost[k])return false;
+  return true;
+}
+function nearFabricator(){return player.pos.distanceTo(podGroup.position)<10;}
+function craft(id){
+  const r=RECIPES.find(x=>x.id===id);
+  if(!r)return false;
+  if(!nearFabricator()){toast('Нужен фабрикатор','Подплыви к спасательной капсуле');return false;}
+  if(!canCraft(r))return false;
+  for(const k in r.cost)INV[k]-=r.cost[k];
+  if(r.id==='aidkit')INV.aidkit++;
+  else if(r.id==='powercell')INV.powercell++;
+  else TECH[r.id]=true;
+  if(r.id==='tank'){player.o2max=90;}
+  G.stats.crafted++;
+  unlock('craft1');
+  SFX.craft();
+  toast('🔧 Создано: '+r.name,r.desc);
+  uiInv();uiCraft();uiObjective();uiBars();
+  saveGame();
+  return true;
+}
+
+/* ---------- per-frame player update ---------- */
+function updatePlayer(dt){
+  if(G.state!=='play')return;
+  /* input */
+  INPUT.fwd=(KEY.KeyW?1:0)-(KEY.KeyS?1:0);
+  INPUT.strafe=(KEY.KeyD?1:0)-(KEY.KeyA?1:0);
+  INPUT.up=(KEY.Space?1:0)-(KEY.KeyC?1:0);
+
+  const underwater=player.pos.y<0.4;
+  const spd=playerSpeed();
+  const acc=new THREE.Vector3();
+  const fwd=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
+  const right=new THREE.Vector3(-fwd.z,0,fwd.x);
+  if(underwater){
+    const lookFwd=new THREE.Vector3();
+    camera.getWorldDirection(lookFwd);
+    acc.addScaledVector(lookFwd,INPUT.fwd*spd*3);
+    acc.addScaledVector(right,INPUT.strafe*spd*2.2);
+    acc.y+=INPUT.up*spd*2.2;
+    player.vel.addScaledVector(acc,dt);
+    player.vel.multiplyScalar(Math.max(0,1-2.6*dt));        // water drag
+  }else{
+    acc.addScaledVector(fwd,INPUT.fwd*spd*2);
+    acc.addScaledVector(right,INPUT.strafe*spd*1.6);
+    player.vel.addScaledVector(acc,dt);
+    player.vel.y-=22*dt;                                      // gravity above water
+    player.vel.x*=Math.max(0,1-1.5*dt);
+    player.vel.z*=Math.max(0,1-1.5*dt);
+    if(player.pos.y<0.6&&player.vel.y<0&&Math.abs(player.pos.y)<1.5){} // re-enter
+  }
+  const prev=player.pos.clone();
+  player.pos.addScaledVector(player.vel,dt);
+  G.stats.distance+=prev.distanceTo(player.pos);
+
+  /* splash on crossing surface */
+  if((prev.y<0)!==(player.pos.y<0)){SFX.splash();burstBubbles(player.pos,10);}
+
+  /* terrain collision */
+  const ty=terrainH(player.pos.x,player.pos.z)+1.1;
+  if(player.pos.y<ty){player.pos.y=ty;if(player.vel.y<0)player.vel.y=0;}
+  /* soft world border */
+  const dXZ=Math.hypot(player.pos.x,player.pos.z);
+  if(dXZ>720){
+    const pull=new THREE.Vector3(-player.pos.x,0,-player.pos.z).normalize();
+    player.vel.addScaledVector(pull,dt*8);
+    if(dXZ>760)uiHint('Возвращайся — там только пустота');
+  }
+
+  /* depth & pressure */
+  const depth=Math.max(0,-player.pos.y);
+  if(depth>G.stats.maxDepth)G.stats.maxDepth=depth;
+  if(depth>25)unlock('dive');
+  if(depth>100)unlock('deep100');
+  if(depth>85&&!TECH.suit){
+    player.pressureT=(player.pressureT||0)+dt;
+    if(player.pressureT>1){player.pressureT=0;damagePlayer(6,'Раздавлен давлением');uiHint('⚠️ ДАВЛЕНИЕ! Нужен глубинный костюм');}
+  }else player.pressureT=0;
+
+  /* oxygen */
+  const headUnder=player.pos.y<-0.3;
+  const nearPod=player.pos.distanceTo(podGroup.position)<7;
+  if(headUnder&&!nearPod){
+    player.o2-=dt;
+    if(player.o2<10&&player.o2>0&&Math.floor(G.time*2)%4===0)uiHint('⚠️ КИСЛОРОД!');
+    if(player.o2<8&&Math.floor(player.o2)!==Math.floor(player.o2+dt))SFX.alarm();
+    if(player.o2<=0){
+      player.o2=0;
+      player.drownT=(player.drownT||0)+dt;
+      if(player.drownT>0.8){player.drownT=0;damagePlayer(12,'Утонул');}
+    }
+  }else{
+    if(player.o2<player.o2max){
+      player.o2=Math.min(player.o2max,player.o2+dt*18);
+      if(player.o2>=player.o2max-1&&!player.breathed){SFX.breath();player.breathed=true;}
+    }
+    if(player.o2<player.o2max-2)player.breathed=false;
+    player.drownT=0;
+  }
+
+  /* night achievement */
+  if(UNI.sunFac.value<0.1&&G.time>30)unlock('night');
+
+  /* biome banner */
+  const bi=biomeIndexAt(player.pos.x,player.pos.z);
+  if(bi!==player.lastBiome){
+    player.lastBiome=bi;
+    uiBiome(BIOMES[bi].name);
+    SFX.sonar();
+  }
+
+  /* camera */
+  camera.position.copy(player.pos);
+  camera.rotation.order='YXZ';
+  camera.rotation.y=player.yaw;
+  camera.rotation.x=player.pitch;
+  camera.rotation.z=Math.sin(G.time*1.7)*0.006;     // gentle sway
+  if(FX.shakeT>0){
+    FX.shakeT-=dt;
+    const a=FX.shakeA*FX.shakeT*2;
+    camera.position.x+=rand(-a,a)*0.3;
+    camera.position.y+=rand(-a,a)*0.3;
+    camera.rotation.z+=rand(-a,a)*0.02;
+    if(FX.shakeT<=0)FX.shakeA=0;
+  }
+
+  /* flashlight follows camera */
+  if(flashlight){
+    flashlight.intensity=player.lightOn&&TECH.light?1.6:0;
+    flashlight.position.copy(camera.position);
+    const d=new THREE.Vector3();camera.getWorldDirection(d);
+    flashlight.target.position.copy(camera.position).addScaledVector(d,10);
+  }
+
+  findLookTarget();
+  uiPrompt();
+  uiBars();
+  uiCompass();
+}
+
+/* ---------- key actions ---------- */
+function onKeyDown(code){
+  if(code==='Escape'){
+    if(G.state==='craft'){closeCraft();return;}
+  }
+  if(G.state==='play'){
+    if(code==='KeyE')interact();
+    else if(code==='KeyF'&&TECH.light){player.lightOn=!player.lightOn;SFX.bubble();}
+    else if(code==='KeyH'){
+      if(INV.aidkit<=0)toast('💊 Нет аптечек','Скрафти у капсулы: 2 водоросли [Tab]');
+      else if(player.hp>=player.hpmax)toast('💊 Здоровье полное','Аптечка не нужна');
+      else{
+        INV.aidkit--;player.hp=Math.min(player.hpmax,player.hp+50);
+        SFX.craft();toast('💊 Аптечка использована','+50 HP');uiBars();uiInv();
+      }
+    }
+    else if(code==='Tab'||code==='KeyI')openCraft();
+    else if(code==='KeyP')pauseGame();
+  }else if(G.state==='craft'&&(code==='Tab'||code==='KeyI'))closeCraft();
+  else if(G.state==='pause'&&code==='KeyP')resumeGame();
+}
+
+/* ============ UI: HUD, screens, toasts, compass, craft menu ============ */
+const $=id=>document.getElementById(id);
+
+function uiShow(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));
+  $(id).classList.remove('hidden');
+}
+function uiHideAll(){document.querySelectorAll('.screen').forEach(s=>s.classList.add('hidden'));}
+
+function toast(title,sub){
+  const box=$('toasts');
+  const el=document.createElement('div');
+  el.className='toast';
+  el.innerHTML='<b></b><span></span>';
+  el.querySelector('b').textContent=title;
+  el.querySelector('span').textContent=sub||'';
+  box.appendChild(el);
+  setTimeout(()=>el.classList.add('show'),20);
+  setTimeout(()=>{el.classList.remove('show');setTimeout(()=>el.remove(),400);},3800);
+  while(box.children.length>4)box.firstChild.remove();
+}
+let hintT=0;
+function uiHint(t){
+  const h=$('hint');
+  h.textContent=t;
+  h.style.opacity=1;
+  hintT=2;
+}
+function uiBiome(name){
+  const b=$('biomeBanner');
+  b.textContent=name;
+  b.classList.remove('pop');
+  void b.offsetWidth;
+  b.classList.add('pop');
+}
+function uiDamageFlash(){
+  const d=$('dmgFlash');
+  d.classList.remove('on');void d.offsetWidth;d.classList.add('on');
+}
+function uiBossWarn(on){
+  $('bossWarn').classList.toggle('hidden2',!on);
+}
+
+function uiBars(){
+  $('o2Fill').style.width=(player.o2/player.o2max*100)+'%';
+  $('o2Text').textContent='O₂ '+Math.ceil(player.o2);
+  $('hpFill').style.width=(player.hp/player.hpmax*100)+'%';
+  $('hpText').textContent='HP '+Math.ceil(player.hp);
+  const depth=Math.max(0,-player.pos.y);
+  $('depthVal').textContent=Math.round(depth)+' м';
+  $('o2Bar').classList.toggle('low',player.o2<player.o2max*0.25);
+  $('hpBar').classList.toggle('low',player.hp<30);
+}
+
+function uiInv(){
+  const names=[['titanium','Титан','⬜'],['copper','Медь','🟧'],['quartz','Кварц','💎'],['gold','Золото','🟨'],['kelp','Водоросли','🌿'],['aidkit','Аптечки','💊'],['fragments','Фрагменты','📡']];
+  $('invList').innerHTML=names.map(([k,n,i])=>'<div class="invItem'+(k==='fragments'?' frag':'')+'"><span>'+i+'</span>'+n+': <b>'+INV[k]+(k==='fragments'?'/4':'')+'</b></div>').join('');
+}
+
+function uiObjective(){
+  let txt;
+  if(WORLD.beaconActivated)txt='✅ Сигнал отправлен!';
+  else if(INV.fragments<4)txt='📡 Найди фрагменты маяка: <b>'+INV.fragments+'/4</b><br><span>Светящиеся столбы укажут путь</span>';
+  else if(INV.powercell<1)txt='🔋 Создай энергоячейку у фабрикатора';
+  else txt='🛰️ Вернись к капсуле и активируй маяк [E]';
+  $('objective').innerHTML=txt;
+}
+
+function uiPrompt(){
+  const p=$('prompt');
+  if(G.state==='play'&&lookTarget){
+    p.classList.remove('hidden2');
+    if(lookTarget.kind==='node')p.textContent='[E] Собрать: '+lookTarget.mesh.userData.label;
+    else if(lookTarget.kind==='artifact')p.textContent='[E] Взять: '+lookTarget.a.name;
+    else p.textContent='[E] АКТИВИРОВАТЬ МАЯК';
+  }else if(G.state==='play'&&nearFabricator()){
+    p.classList.remove('hidden2');
+    p.textContent='[Tab] Фабрикатор · кислород восстанавливается';
+  }else p.classList.add('hidden2');
+}
+
+/* compass: pod + artifacts markers on a strip */
+function uiCompass(){
+  const strip=$('compassStrip');
+  const fovHalf=Math.PI*0.5;
+  const items=[{x:0,z:0,icon:'🏠',label:Math.round(player.pos.distanceTo(podGroup.position))+'м'}];
+  WORLD.artifacts.forEach((a,i)=>{
+    if(!a.taken)items.push({x:a.x,z:a.z,icon:'📡',label:Math.round(Math.hypot(a.x-player.pos.x,a.z-player.pos.z))+'м'});
+  });
+  let html='';
+  for(const it of items){
+    const ang=Math.atan2(-(it.x-player.pos.x),-(it.z-player.pos.z));
+    let rel=ang-player.yaw;
+    while(rel>Math.PI)rel-=TAU;
+    while(rel<-Math.PI)rel+=TAU;
+    if(Math.abs(rel)<fovHalf){
+      const xPct=50-rel/fovHalf*50;
+      html+='<div class="cmark" style="left:'+xPct+'%"><i>'+it.icon+'</i><em>'+it.label+'</em></div>';
+    }
+  }
+  strip.innerHTML=html;
+}
+
+/* ---------- craft menu ---------- */
+function openCraft(){
+  if(G.state!=='play')return;
+  G.state='craft';
+  document.exitPointerLock&&document.exitPointerLock();
+  uiCraft();
+  uiShow('craftScreen');
+}
+function closeCraft(){
+  if(G.state!=='craft')return;
+  uiHideAll();
+  G.state='play';
+  document.body.requestPointerLock&&document.body.requestPointerLock();
+}
+function uiCraft(){
+  const box=$('craftList');
+  const costName={titanium:'титан',copper:'медь',quartz:'кварц',gold:'золото',kelp:'водоросли'};
+  box.innerHTML=RECIPES.map(r=>{
+    const owned=!r.repeat&&TECH[r.id];
+    const ok=canCraft(r)&&nearFabricator();
+    const cost=Object.entries(r.cost).map(([k,v])=>'<i class="'+(INV[k]>=v?'ok':'no')+'">'+costName[k]+' ×'+v+'</i>').join(' ');
+    return '<div class="recipe '+(owned?'owned':ok?'avail':'locked')+'" data-id="'+r.id+'">'+
+      '<div class="ric">'+r.icon+'</div><div class="rmain"><b>'+r.name+(owned?' ✓':'')+'</b><span>'+r.desc+'</span><div class="cost">'+cost+'</div></div>'+
+      (owned?'':'<button class="craftBtn" '+(ok?'':'disabled')+'>Создать</button>')+'</div>';
+  }).join('');
+  if(!nearFabricator())$('craftNote').textContent='⚠️ Фабрикатор далеко — подплыви к спасательной капсуле';
+  else $('craftNote').textContent='Фабрикатор в зоне доступа';
+  box.querySelectorAll('.craftBtn').forEach(b=>{
+    b.onclick=e=>{craft(e.target.closest('.recipe').dataset.id);};
+  });
+}
+
+/* ---------- pause / settings ---------- */
+function pauseGame(){
+  if(G.state!=='play')return;
+  G.state='pause';
+  document.exitPointerLock&&document.exitPointerLock();
+  saveGame();
+  uiShow('pauseScreen');
+}
+function resumeGame(){
+  uiHideAll();
+  G.state='play';
+  document.body.requestPointerLock&&document.body.requestPointerLock();
+}
+
+function uiAchievements(){
+  $('achList').innerHTML=ACH_DEFS.map(a=>
+    '<div class="ach '+(ACH[a.id]?'got':'')+'"><i>'+(ACH[a.id]?'🏆':'🔒')+'</i><div><b>'+a.name+'</b><span>'+a.desc+'</span></div></div>').join('');
+}
+
+function uiHud(on){$('hud').style.display=on?'block':'none';}
+
+/* ---------- menu wiring ---------- */
+function startNewGame(){
+  clearSave();
+  for(const k in INV)INV[k]=0;
+  INV.aidkit=1; /* starter medkit */
+  for(const k in TECH)TECH[k]=false;
+  player.hp=100;player.o2=45;player.o2max=45;player.dead=false;
+  player.pos.set(0,1.6,8);player.vel.set(0,0,0);
+  player.yaw=Math.PI;player.pitch=-0.15;
+  G.time=0;G.dayT=0.3;
+  G.stats={collected:0,crafted:0,maxDepth:0,bites:0,distance:0};
+  WORLD.artifacts.forEach(a=>{a.taken=false;a.mesh.visible=true;a.pillar.visible=true;});
+  WORLD.beaconActivated=false;
+  beginPlay();
+  toast('Спасательная капсула «Аврора-2»','Собери 4 фрагмента маяка и вызови помощь');
+  setTimeout(()=>toast('Подсказка','Жёлто-зелёные столбы света — фрагменты. [Tab] — крафт у капсулы'),4500);
+}
+function continueGame(){
+  if(!loadGame())return startNewGame();
+  WORLD.artifacts.forEach(a=>{a.mesh.visible=!a.taken;a.pillar.visible=!a.taken;});
+  beginPlay();
+  toast('Игра загружена','С возвращением, дайвер');
+}
+function beginPlay(){
+  uiHideAll();
+  uiHud(true);
+  G.state='play';
+  uiBars();uiInv();uiObjective();
+  SFX.ac();
+  document.body.requestPointerLock&&document.body.requestPointerLock();
+}
+
+function wireMenus(){
+  $('btnNew').onclick=()=>startNewGame();
+  $('btnContinue').onclick=()=>continueGame();
+  $('btnAch').onclick=()=>{uiAchievements();uiShow('achScreen');};
+  $('btnAchBack').onclick=()=>uiShow('menuScreen');
+  $('btnResume').onclick=()=>resumeGame();
+  $('btnQuit').onclick=()=>{saveGame();location.reload();};
+  $('btnRespawn').onclick=()=>respawn();
+  $('btnDeadMenu').onclick=()=>location.reload();
+  $('btnWinMenu').onclick=()=>location.reload();
+  $('btnCraftClose').onclick=()=>closeCraft();
+  $('btnContinue').style.display=hasSave()?'block':'none';
+  /* settings */
+  $('setSound').onchange=e=>{G.sound=e.target.checked;};
+  $('setSens').oninput=e=>{G.sens=parseFloat(e.target.value);};
+  $('setFov').oninput=e=>{G.fov=parseInt(e.target.value);camera.fov=G.fov;camera.updateProjectionMatrix();$('fovVal').textContent=G.fov;};
+  document.querySelectorAll('input[name=qual]').forEach(r=>{
+    r.onchange=e=>{
+      try{localStorage.setItem('sn2_qual',e.target.value);}catch(_){}
+      $('qualNote').style.display='block';
+    };
+  });
+  try{
+    const q=localStorage.getItem('sn2_qual');
+    if(q!==null){const el=document.querySelector('input[name=qual][value="'+q+'"]');if(el)el.checked=true;}
+  }catch(_){}
+}
+
+/* ============ MAIN: init, loop, debug API ============ */
+let lastT=performance.now(),fpsAcc=0,fpsN=0,fpsVal=60;
+
+function init(){
+  try{
+    const q=localStorage.getItem('sn2_qual');
+    if(q!==null)G.quality=parseInt(q);
+  }catch(e){}
+  initScene();
+  initPlayer();
+  buildFX();
+  updateChunks();
+  buildFauna();
+  wireMenus();
+  uiHud(false);
+  uiShow('menuScreen');
+  requestAnimationFrame(loop);
+}
+
+let chunkT=0,saveT=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  let dt=(now-lastT)/1000;
+  lastT=now;
+  if(dt>0.1)dt=0.1;
+  fpsAcc+=dt;fpsN++;
+  if(fpsAcc>0.5){fpsVal=fpsN/fpsAcc;fpsAcc=0;fpsN=0;$('fps').textContent=Math.round(fpsVal)+' FPS';}
+
+  const playing=G.state==='play';
+  if(playing){
+    G.time+=dt;
+    G.dayT=(G.dayT+dt/G.dayLen)%1;
+    updatePlayer(dt);
+    updateFauna(dt);
+    chunkT-=dt;
+    if(chunkT<=0){chunkT=0.5;updateChunks();}
+    saveT+=dt;
+    if(saveT>30){saveT=0;saveGame();}
+    if(hintT>0){hintT-=dt;if(hintT<=0)$('hint').style.opacity=0;}
+  }
+  UNI.time.value=G.time;
+  updateAtmosphere();
+  updateFX(playing?dt:dt*0.2);
+  renderer.render(scene,camera);
+}
+
+window.addEventListener('DOMContentLoaded',init);
+
+/* ---------- debug / test API ---------- */
+window.GAME={
+  G,player,INV,TECH,WORLD,FAUNA,KEY,
+  terrainH,biomeIndexAt,
+  fps:()=>fpsVal,
+  start:()=>startNewGame(),
+  tp:(x,y,z)=>{player.pos.set(x,y,z);player.vel.set(0,0,0);},
+  tpArtifact:i=>{
+    const a=WORLD.artifacts[i];
+    player.pos.set(a.x,a.y+0.5,a.z+2.5);
+    player.vel.set(0,0,0);
+    player.yaw=Math.atan2(-(a.x-player.pos.x),-(a.z-player.pos.z));
+    player.pitch=-0.1;
+    updateChunks();
+  },
+  lookAt:(x,y,z)=>{
+    const dx=x-player.pos.x,dy=y-player.pos.y,dz=z-player.pos.z;
+    player.yaw=Math.atan2(-dx,-dz);
+    player.pitch=clamp(Math.atan2(dy,Math.hypot(dx,dz)),-1.5,1.5);
+  },
+  give:(k,n)=>{INV[k]=(INV[k]||0)+n;uiInv();},
+  craft:id=>craft(id),
+  interact:()=>interact(),
+  state:()=>G.state,
+  nearestNode:()=>{
+    let best=null,bd=1e9;
+    for(const m of WORLD.nodeMeshes){
+      if(m.userData.taken)continue;
+      const d=m.position.distanceTo(player.pos);
+      if(d<bd){bd=d;best=m;}
+    }
+    return best?{x:best.position.x,y:best.position.y,z:best.position.z,d:bd,type:best.userData.type}:null;
+  },
+  sim:sec=>{const dt=1/30;for(let t=0;t<sec;t+=dt){if(G.state!=='play')break;G.time+=dt;G.dayT=(G.dayT+dt/G.dayLen)%1;updatePlayer(dt);updateFauna(dt);}},
+  setO2:v=>{player.o2=v;},
+  setHP:v=>{player.hp=v;},
+  setDay:v=>{G.dayT=v;},
+  drawCalls:()=>renderer.info.render.calls,
+  tris:()=>renderer.info.render.triangles,
+};
+
+</script>
+</body>
+</html>
